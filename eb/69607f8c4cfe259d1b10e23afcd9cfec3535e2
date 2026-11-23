@@ -1,0 +1,24 @@
+src/test/java/org/ohdsi/webapi/JerseyOnlyStartupTest.java
+  s_c9adca26d0ea43::t_0e478b909fd4e8 32-45
+src/test/java/org/ohdsi/webapi/security/ValidationMessageSecurityTest.java
+  s_c9adca26d0ea43::t_0e478b909fd4e8 1-52
+pom.xml
+  s_c9adca26d0ea43::t_69d4e4feeda781 21-22,895,897-910
+  s_c9adca26d0ea43::t_56d4bcd94dab3f 1251-1252,1270-1271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb69607f8c4cfe259d1b10e23afcd9cfec3535e2",
+  "prompts": {},
+  "sessions": {
+    "s_c9adca26d0ea43": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0a9dc-83bf-7442-bb03-49bf8f93d121",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "konstjar <user@example.com>"
+    }
+  }
+}

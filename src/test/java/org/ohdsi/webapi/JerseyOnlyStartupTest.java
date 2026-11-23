@@ -29,6 +29,20 @@ public class JerseyOnlyStartupTest extends AbstractDatabaseTest {
     @Value("${baseUri}")
     private String baseUri;
 
+    @Autowired
+    private javax.validation.Validator validator;
+
+    @Test
+    public void validatesSourceRequestsWithConfiguredProvider() {
+        org.ohdsi.webapi.source.SourceRequest request = new org.ohdsi.webapi.source.SourceRequest();
+        assertEquals(4, validator.validate(request).size());
+        request.setName("Test");
+        request.setDialect("postgresql");
+        request.setKey("test");
+        request.setConnectionString("jdbc:postgresql://localhost/test");
+        assertTrue(validator.validate(request).isEmpty());
+    }
+
     @Test
     public void servesJerseyEndpointsWithoutMvc() {
         ResponseEntity<String> info = rest.getForEntity(baseUri + "/info", String.class);

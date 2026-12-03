@@ -131,6 +131,14 @@ public class ConceptSetCondenser {
   }
 
   /**
+   * @return true if condense() found an expression. It can fail to when the
+   * search hits the step limit before reaching any valid solution.
+   */
+  public boolean hasSolution() {
+    return optimalSolution != null && optimalLength <= candidateConcepts.size();
+  }
+
+  /**
    * Get the optimal concept set expression. Will throw an exception if
    * condense() hasn't been called first.
    *

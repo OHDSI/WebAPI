@@ -17,20 +17,20 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
     <!-- Spring Boot manages spring.version as well -->
-    <spring.boot.version>3.5.6</spring.boot.version>
-    <!-- flyway.version removed - using Spring Boot 3.5.6 managed version (11.7.0) -->
+    <spring.boot.version>3.5.16</spring.boot.version>
+    <!-- flyway.version removed - using Spring Boot 3.5.16 managed version (11.7.2) -->
     <waffle.version>2.2.1</waffle.version>
     <jna.version>5.5.0</jna.version>
     <hibernate.version>6.5.3.Final</hibernate.version>
-    <postgresql.version>42.7.4</postgresql.version>
-    <bouncycastle.version>1.83</bouncycastle.version>
-    <!-- tomcat.embed.version removed - using Spring Boot 3.5.6 managed version (10.1.48) -->
+    <postgresql.version>42.7.15</postgresql.version>
+    <bouncycastle.version>1.85.2</bouncycastle.version>
+    <!-- tomcat.embed.version removed - using Spring Boot 3.5.16 managed version (10.1.55) -->
     <circe.version>1.14.2</circe.version>
     <featureExtraction.version>3.8.0</featureExtraction.version>
     <SqlRender.version>1.19.1</SqlRender.version>
     <hive-jdbc.version>3.1.2</hive-jdbc.version>
     <bigquery-jdbc.version>1.5.0</bigquery-jdbc.version>
-    <jackson.version>2.18.11</jackson.version>
+    <jackson.version>2.18.12</jackson.version>
     <java.version>21</java.version>
     <maven.compiler.source>21</maven.compiler.source>
     <maven.compiler.target>21</maven.compiler.target>
@@ -315,6 +315,15 @@
   <dependencyManagement>
     <dependencies>
       <dependency>
+        <!-- Align every Jackson module with the pinned jackson.version; must come before the Spring Boot BOM,
+             which otherwise manages the datatype/module artifacts at a newer, mismatched version -->
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
         <!-- Import dependency management from Spring Boot -->
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-dependencies</artifactId>
@@ -325,7 +334,7 @@
       <dependency>
         <groupId>com.amazon.redshift</groupId>
         <artifactId>redshift-jdbc42</artifactId>
-        <version>2.1.0.30</version>
+        <version>2.2.9</version>
       </dependency>
       <!-- Exclude spring-plugin-core as it's deprecated and incompatible with Spring HATEOAS 2.x -->
       <dependency>
@@ -341,7 +350,7 @@
     <dependency>
       <groupId>com.github.jknack</groupId>
       <artifactId>handlebars</artifactId>
-      <version>4.3.0</version>
+      <version>4.5.8</version>
     </dependency>
 
     <dependency>
@@ -459,7 +468,7 @@
     <dependency>
       <groupId>org.apache.tomcat.embed</groupId>
       <artifactId>tomcat-embed-el</artifactId>
-      <!-- Version 10.1.48 managed by Spring Boot 3.5.6 BOM -->
+      <!-- Version 10.1.55 managed by Spring Boot 3.5.16 BOM -->
     </dependency>
     <dependency>
       <groupId>org.apache.tomcat</groupId>
@@ -531,7 +540,7 @@
     <dependency>
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-lang3</artifactId>
-      <version>3.12.0</version>
+      <version>3.18.0</version>
     </dependency>
     <dependency>
       <groupId>org.apache.commons</groupId>
@@ -541,13 +550,13 @@
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-core</artifactId>
-      <!-- Version 11.7.0 managed by Spring Boot 3.5.6 BOM -->
+      <!-- Version 11.7.2 managed by Spring Boot 3.5.16 BOM -->
     </dependency>
     <!-- Database-specific Flyway dependencies for multi-database support -->
     <dependency>
       <groupId>org.flywaydb</groupId>
       <artifactId>flyway-database-postgresql</artifactId>
-      <!-- Version 11.7.0 managed by Spring Boot 3.5.6 BOM -->
+      <!-- Version 11.7.2 managed by Spring Boot 3.5.16 BOM -->
     </dependency>
     <!-- removed non-supported versions of flyway RDBMS (SqlServer and Oracle)-->
     <dependency>
@@ -605,7 +614,7 @@
     <dependency> <!-- TODO: get rid of external JSON libraries -->
       <groupId>org.json</groupId>
       <artifactId>json</artifactId>
-      <version>20231013</version>
+      <version>20260814</version>
     </dependency>
     <dependency>
       <groupId>com.amazon.redshift</groupId>
@@ -703,7 +712,7 @@
     <dependency>
       <groupId>org.freemarker</groupId>
       <artifactId>freemarker</artifactId>
-      <!-- Version managed by Spring Boot 3.5.6 BOM (2.3.33 with Jakarta EE 10 support) -->
+      <!-- Version managed by Spring Boot 3.5.16 BOM (2.3.34 with Jakarta EE 10 support) -->
     </dependency>
     <dependency>
       <groupId>com.atlassian.commonmark</groupId>

@@ -146,9 +146,12 @@ public class ConceptSetOptimizerTest {
     ConceptSetCondenser.ConceptExpression[] condensed = optimize(expression, included);
 
     assertNotNull(condensed);
-    assertTrue("condensed to " + condensed.length + " items", condensed.length <= expression.items.length);
-    assertTrue(Arrays.stream(condensed).anyMatch(ce -> ce.exclude));
+    // the issue's expression is already minimal: the condenser keeps its 7 exclusions instead of
+    // listing the remaining branches, so it finds 8 items again, and the endpoint keeps the original
+    assertEquals(expression.items.length, condensed.length);
+    assertEquals(7, Arrays.stream(condensed).filter(ce -> ce.exclude).count());
     assertEquals(included, resolve(asItems(condensed)));
+    assertFalse(ConceptSetOptimizer.isImprovement(condensed, expression));
   }
 
   @Test

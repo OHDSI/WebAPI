@@ -6,8 +6,10 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.ohdsi.webapi.security.authc.UserOrigin;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The RoleService is intentionaly left package-protected, as all interactions
@@ -20,6 +22,10 @@ import org.springframework.util.Assert;
  */
 @Service
 class RoleService {
+
+  /** The roles the baseline migration creates; logins and permission checks rely on them by name. */
+  static final Set<String> BUILT_IN_ROLES = Set.of("anonymous", "public", "admin", "concept set creator",
+      "Tag Admin", "cohort creator", "cohort reader", "Read-restricted");
 
   private final UserService userService;
   private final PermissionService permissionService;
@@ -67,7 +73,17 @@ class RoleService {
   }
 
   public void removeRole(Long roleId) {
+    this.roleRepository.findById(roleId).ifPresent(role -> {
+      if (isBuiltInRole(role)) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+            String.format("The built-in role '%s' cannot be deleted", role.getName()));
+      }
+    });
     this.roleRepository.deleteById(roleId);
+  }
+
+  static boolean isBuiltInRole(RoleEntity role) {
+    return Boolean.TRUE.equals(role.isSystemRole()) && BUILT_IN_ROLES.contains(role.getName());
   }
 
   // -------------------------

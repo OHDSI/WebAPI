@@ -47,6 +47,7 @@ import org.ohdsi.webapi.vocabulary.ConceptRecommendedNotInstalledException;
 import org.ohdsi.webapi.vocabulary.ConceptRelationship;
 import org.ohdsi.webapi.vocabulary.ConceptSearch;
 import org.ohdsi.webapi.vocabulary.ConceptSetCondenser;
+import org.ohdsi.webapi.vocabulary.ConceptSetOptimizer;
 import org.ohdsi.webapi.vocabulary.DescendentOfAncestorSearch;
 import org.ohdsi.webapi.vocabulary.Domain;
 import org.ohdsi.webapi.vocabulary.RecommendedConcept;
@@ -1367,22 +1368,18 @@ public class VocabularyService extends AbstractDaoService {
   public ConceptSetOptimizationResult optimizeConceptSet(
           @PathVariable("sourceKey") String sourceKey,
           @RequestBody ConceptSetExpression conceptSetExpression) throws Exception {
-    // resolve the concept set to get included concepts
     Collection<Long> includedConcepts = this.resolveConceptSetExpression(sourceKey, conceptSetExpression);
-    long[] includedConceptsArray = includedConcepts.stream().mapToLong(Long::longValue).toArray();
-    
-    // perform vocabulary search to find ancestor/descendant concepts for the included concepts
+
     Source source = getSourceRepository().findBySourceKey(sourceKey);
     String tableQualifier = source.getTableQualifier(SourceDaimon.DaimonType.Vocabulary);
     String ancestorSql = ResourceHelper.GetResourceAsString("/resources/vocabulary/sql/calculateAncestors.sql");
-    String allConceptsList = includedConcepts.stream().map(Object::toString).collect(Collectors.joining(", "));
-      
+    String allConceptsList = ConceptSetOptimizer.candidateAncestorIds(includedConcepts, conceptSetExpression).stream()
+      .map(Object::toString).collect(Collectors.joining(", "));
+
     ancestorSql = SqlRender.renderSql(ancestorSql, new String[]{"ancestors", "CDM_schema"}, new String[]{allConceptsList, tableQualifier});
     ancestorSql = SqlTranslate.translateSql(ancestorSql, source.getSourceDialect());
     List<Map<String, Object>> rows = getSourceJdbcTemplate(source).queryForList(ancestorSql);
-    
-    // the candidate concepts are all ancestors from the query, and we add any
-    // descendants in the result to the collection of CandidateConcepts
+
     Map<Long, Collection<Long>> ancestorMap = new HashMap<>();
     for (Map rs : rows) {
       final Long ancestorConceptId = Long.valueOf(rs.get("ancestor_id").toString());
@@ -1390,17 +1387,14 @@ public class VocabularyService extends AbstractDaoService {
         .add(Long.valueOf(rs.get("descendant_id").toString()));
     }
 
-    // use conceptSetCondenser to optimize concept set
-    ArrayList<ConceptSetCondenser.CandidateConcept> candidateConcepts = new ArrayList<>();
-    for (Long candidateConcept : ancestorMap.keySet()){
-      long[] candidateDescendants = ancestorMap.get(candidateConcept).stream().mapToLong(Long::longValue).toArray();
-      candidateConcepts.add(new ConceptSetCondenser.CandidateConcept(candidateConcept, candidateDescendants));
+    ConceptSetCondenser.ConceptExpression[] conceptExpressionArray = ConceptSetOptimizer.condense(includedConcepts, ancestorMap);
+    if (!ConceptSetOptimizer.isImprovement(conceptExpressionArray, conceptSetExpression)) {
+      ConceptSetOptimizationResult unchanged = new ConceptSetOptimizationResult();
+      unchanged.optimizedConceptSet.items = conceptSetExpression.items;
+      unchanged.removedConceptSet.items = new ConceptSetExpression.ConceptSetItem[0];
+      return unchanged;
     }
-    ConceptSetCondenser.CandidateConcept[] candidateConceptsArray = candidateConcepts.toArray(new ConceptSetCondenser.CandidateConcept[0]);
-    ConceptSetCondenser condenser = new ConceptSetCondenser(includedConceptsArray, candidateConceptsArray);
-    condenser.condense();
-    ConceptSetCondenser.ConceptExpression[] conceptExpressionArray = condenser.getConceptSetExpression();
-    
+
     // convert condensed concept set to a ConceptSetExpression
     // 1. get lookup of Concept objects from the conceptExpression[] and make a map
     Collection<Concept> concepts = executeIdentifierLookup(source, Arrays.stream(conceptExpressionArray).mapToLong(ce -> ce.conceptId).toArray());

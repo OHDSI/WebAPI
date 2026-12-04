@@ -5,9 +5,11 @@ import org.ohdsi.webapi.security.authz.access.UserAuthorizations;
 import org.ohdsi.webapi.util.UseEtag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 
@@ -84,7 +86,13 @@ public class UserController {
     if (roleEntity == null) {
       throw new Exception("Role doesn't exist");
     }
-    roleEntity.setName(role.name());
+    // a body without a name (for example one that only changes other fields) keeps the current name
+    if (role.name() != null) {
+      if (role.name().isBlank()) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role name must not be empty");
+      }
+      roleEntity.setName(role.name());
+    }
     roleEntity = this.authorizer.updateRole(roleEntity);
     return Role.fromEntity(roleEntity);
   }

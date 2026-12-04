@@ -22,8 +22,8 @@
     <waffle.version>2.2.1</waffle.version>
     <jna.version>5.5.0</jna.version>
     <hibernate.version>6.5.3.Final</hibernate.version>
-    <postgresql.version>42.7.4</postgresql.version>
-    <bouncycastle.version>1.83</bouncycastle.version>
+    <postgresql.version>42.7.15</postgresql.version>
+    <bouncycastle.version>1.85.2</bouncycastle.version>
     <!-- tomcat.embed.version removed - using Spring Boot 3.5.6 managed version (10.1.48) -->
     <circe.version>1.14.2</circe.version>
     <featureExtraction.version>3.8.0</featureExtraction.version>
@@ -325,7 +325,7 @@
       <dependency>
         <groupId>com.amazon.redshift</groupId>
         <artifactId>redshift-jdbc42</artifactId>
-        <version>2.1.0.30</version>
+        <version>2.2.9</version>
       </dependency>
       <!-- Exclude spring-plugin-core as it's deprecated and incompatible with Spring HATEOAS 2.x -->
       <dependency>
@@ -341,7 +341,7 @@
     <dependency>
       <groupId>com.github.jknack</groupId>
       <artifactId>handlebars</artifactId>
-      <version>4.3.0</version>
+      <version>4.5.8</version>
     </dependency>
 
     <dependency>
@@ -531,7 +531,7 @@
     <dependency>
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-lang3</artifactId>
-      <version>3.12.0</version>
+      <version>3.18.0</version>
     </dependency>
     <dependency>
       <groupId>org.apache.commons</groupId>
@@ -605,7 +605,7 @@
     <dependency> <!-- TODO: get rid of external JSON libraries -->
       <groupId>org.json</groupId>
       <artifactId>json</artifactId>
-      <version>20231013</version>
+      <version>20260814</version>
     </dependency>
     <dependency>
       <groupId>com.amazon.redshift</groupId>

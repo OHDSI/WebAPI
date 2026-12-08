@@ -1,10 +1,12 @@
 package org.ohdsi.webapi.versioning.service;
 
+import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.ohdsi.webapi.exception.AtlasException;
 import org.ohdsi.webapi.service.AbstractDaoService;
 import org.ohdsi.webapi.versioning.domain.Version;
@@ -31,11 +33,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceException;
 
 @Service
 @Transactional
 public class VersionService<T extends Version> extends AbstractDaoService {
+    private static final String UNIQUE_VIOLATION = "23505";
+    private static final String FOREIGN_KEY_VIOLATION = "23503";
+
     @Value("${versioning.maxAttempt}")
     private int maxAttempt;
 
@@ -91,10 +95,17 @@ public class VersionService<T extends Version> extends AbstractDaoService {
             }
 
             try {
-                assetVersion = versionServiceProvider.getObject().save(type, assetVersion);
+                assetVersion = versionServiceProvider.getObject().insert(type, assetVersion);
                 saved = true;
-            } catch (PersistenceException e) {
-                logger.warn("Error during saving version", e);
+            } catch (RuntimeException e) {
+                String sqlState = sqlState(e);
+                if (FOREIGN_KEY_VIOLATION.equals(sqlState) && violatesAssetKey(e)) {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Asset not found");
+                }
+                if (!UNIQUE_VIOLATION.equals(sqlState)) {
+                    throw e;
+                }
+                logger.warn("Version {} of asset {} was taken, retrying", assetVersion.getVersion(), assetVersion.getAssetId());
             }
         }
         if (!saved) {
@@ -105,10 +116,11 @@ public class VersionService<T extends Version> extends AbstractDaoService {
     }
 
     /** Saves the next version in the caller's transaction; the caller must hold the asset row lock (#2430). */
-    public T createInCurrentTransaction(VersionType type, T assetVersion) {
+    public void createInCurrentTransaction(VersionType type, T assetVersion) {
         Integer latestVersion = getRepository(type).getLatestVersion(assetVersion.getAssetId());
         assetVersion.setVersion(Objects.nonNull(latestVersion) ? latestVersion + 1 : 1);
-        return getRepository(type).saveAndFlush(assetVersion);
+        entityManager.persist(assetVersion);
+        entityManager.flush();
     }
 
     public T update(VersionType type, VersionUpdateDTO updateDTO) {
@@ -134,6 +146,39 @@ public class VersionService<T extends Version> extends AbstractDaoService {
     public T getById(VersionType type, long assetId, int version) {
         VersionPK pk = new VersionPK(assetId, version);
         return getRepository(type).findById(pk).orElse(null);
+    }
+
+    // Versions carry an assigned key, so saveAndFlush would merge and overwrite an existing
+    // version with the same number instead of failing on the primary key.
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public T insert(VersionType type, T version) {
+        entityManager.persist(version);
+        entityManager.flush();
+        entityManager.refresh(version);
+        return getRepository(type).getOne(version.getPk());
+    }
+
+    private static String sqlState(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SQLException sqlException) {
+                for (SQLException s = sqlException; s != null; s = s.getNextException()) {
+                    if (Objects.nonNull(s.getSQLState())) {
+                        return s.getSQLState();
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    // Version tables also reference sec_user through created_by_id; only the asset key means the asset is gone.
+    private static boolean violatesAssetKey(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof ConstraintViolationException violation && Objects.nonNull(violation.getConstraintName())) {
+                return violation.getConstraintName().toLowerCase().endsWith("_version_asset_id");
+            }
+        }
+        return false;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)

@@ -1,0 +1,40 @@
+security-libs/spring-web/pom.xml
+  s_c9adca26d0ea43::t_171bfa6a44356f 1-44
+security-libs/spring-web/src/test/java/org/springframework/web/bind/EscapedErrorsBackportTest.java
+  s_c9adca26d0ea43::t_171bfa6a44356f 1-55
+security-libs/spring-web/src/main/resources/META-INF/security-backports/CVE-2026-59281.properties
+  s_c9adca26d0ea43::t_a7868ced935b3f 1-6
+security-libs/spring-web/src/main/java/org/springframework/web/bind/EscapedErrors.java
+  s_c9adca26d0ea43::t_a7868ced935b3f 3,7,9,15-178
+  s_b6d9fec0e66f77::t_9e5ab82b1732b5 1-2,4-6,8,10-14,179-243
+pom-security.xml
+  s_c9adca26d0ea43::t_171bfa6a44356f 17
+security-libs/README.md
+  s_c9adca26d0ea43::t_a7868ced935b3f 4-6,42-64
+pom.xml
+  s_c9adca26d0ea43::t_171bfa6a44356f 16,585-589
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "be6d4aac8625aa213656b32acfe76f2525d9d6f5",
+  "prompts": {},
+  "sessions": {
+    "s_b6d9fec0e66f77": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a218d5-85dd-7f32-a869-0da225eb4747",
+        "model": "unknown"
+      },
+      "human_author": "konstjar <user@example.com>"
+    },
+    "s_c9adca26d0ea43": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0a9dc-83bf-7442-bb03-49bf8f93d121",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "konstjar <user@example.com>"
+    }
+  }
+}

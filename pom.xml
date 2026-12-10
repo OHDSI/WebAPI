@@ -13,6 +13,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Spring Boot manages spring.version as well -->
     <spring.boot.version>1.5.22.RELEASE</spring.boot.version>
+    <spring-web.security.version>4.3.25.RELEASE-webapi1</spring-web.security.version>
     <log4j2.version>2.26.1</log4j2.version>
     <flyway.version>4.2.0</flyway.version>
     <waffle.version>2.2.1</waffle.version>
@@ -581,6 +582,11 @@
 
       <!-- Security overrides of versions managed by Spring Boot 1.5 or brought in transitively.
            They must be declared before the spring-boot-dependencies import to take precedence. -->
+      <dependency>
+        <groupId>org.springframework</groupId>
+        <artifactId>spring-web</artifactId>
+        <version>${spring-web.security.version}</version>
+      </dependency>
       <dependency>
         <groupId>com.fasterxml.jackson</groupId>
         <artifactId>jackson-bom</artifactId>

@@ -20,7 +20,7 @@
     <hibernate.version>5.4.33.Final</hibernate.version>
     <hibernate-validator.version>6.2.6.Final</hibernate-validator.version>
     <validation-api.version>2.0.1.Final</validation-api.version>
-    <postgresql.version>42.7.14</postgresql.version>
+    <postgresql.version>42.7.15</postgresql.version>
     <bouncycastle.version>1.87</bouncycastle.version>
     <shiro.version>1.13.0</shiro.version>
     <dom4j.version>2.1.5</dom4j.version>
@@ -33,9 +33,9 @@
 
     <commons-fileupload.version>1.6.0</commons-fileupload.version>
 
-    <circe.version>1.12.1</circe.version>
+    <circe.version>1.12.2</circe.version>
     <jersey.version>2.14</jersey.version>
-    <SqlRender.version>1.19.1</SqlRender.version>
+    <SqlRender.version>1.19.7</SqlRender.version>
     <hive-jdbc.version>3.1.2</hive-jdbc.version>
     <pac4j.version>4.5.10</pac4j.version>
     <jackson.version>2.18.12</jackson.version>
@@ -657,7 +657,7 @@
         <!-- Spring Batch 3 serializes the execution context with XStream + Jettison -->
         <groupId>org.codehaus.jettison</groupId>
         <artifactId>jettison</artifactId>
-        <version>1.5.4</version>
+        <version>1.5.8</version>
       </dependency>
       <dependency>
         <groupId>commons-beanutils</groupId>
@@ -667,7 +667,7 @@
       <dependency>
         <groupId>org.apache.santuario</groupId>
         <artifactId>xmlsec</artifactId>
-        <version>2.3.4</version>
+        <version>2.3.5</version>
       </dependency>
       <dependency>
         <groupId>com.fasterxml.woodstox</groupId>
@@ -692,7 +692,7 @@
       <dependency>
         <groupId>com.google.code.gson</groupId>
         <artifactId>gson</artifactId>
-        <version>2.13.1</version>
+        <version>2.13.2</version>
       </dependency>
       <dependency>
         <!-- 2.3 (from pac4j-saml) bundles a vulnerable commons-io -->
@@ -703,7 +703,7 @@
       <dependency>
         <groupId>net.lingala.zip4j</groupId>
         <artifactId>zip4j</artifactId>
-        <version>2.11.5</version>
+        <version>2.11.6</version>
       </dependency>
       <dependency>
         <!-- buji-pac4j would otherwise bring pac4j-core 4.0.1, mismatching the other pac4j modules -->
@@ -1025,7 +1025,7 @@
     <dependency>
       <groupId>com.microsoft.sqlserver</groupId>
       <artifactId>mssql-jdbc</artifactId>
-      <version>13.6.2.jre8</version>
+      <version>13.6.3.jre8</version>
     </dependency>
     <dependency>
       <groupId>com.microsoft.azure</groupId>
@@ -1452,7 +1452,7 @@
     <dependency>
       <groupId>com.squareup.okhttp3</groupId>
       <artifactId>okhttp</artifactId>
-      <version>4.12.0</version>
+      <version>4.12.1</version>
     </dependency>
     <dependency>
       <groupId>com.fasterxml.jackson.datatype</groupId>

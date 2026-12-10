@@ -1,0 +1,19 @@
+pom.xml
+  s_c9adca26d0ea43::t_b618acb61c9330 23,36,38,660,670,695,706,1028,1455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "264038ffc697306acc6d14c0cfafba779047de79",
+  "prompts": {},
+  "sessions": {
+    "s_c9adca26d0ea43": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0a9dc-83bf-7442-bb03-49bf8f93d121",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "konstjar <user@example.com>"
+    }
+  }
+}

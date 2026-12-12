@@ -300,8 +300,8 @@ public class VocabularyService extends AbstractDaoService {
       }
 
       PreparedStatementRenderer psr = prepareExecuteIdentifierLookup(identifiers, source);
-      return concepts.addAll(getSourceJdbcTemplate(source).query(psr.getSql(), psr.getSetter(), this.rowMapper))
-          ? concepts : new ArrayList<>();
+      concepts.addAll(getSourceJdbcTemplate(source).query(psr.getSql(), psr.getSetter(), this.rowMapper));
+      return concepts;
     }
   }
 
@@ -402,8 +402,8 @@ public class VocabularyService extends AbstractDaoService {
         identifiers = Arrays.copyOfRange(identifiers, 0, parameterLimit);
       }
       PreparedStatementRenderer psr = prepareExecuteMappedLookup(identifiers, source);
-      return concepts.addAll(getSourceJdbcTemplate(source).query(psr.getSql(), psr.getSetter(), this.rowMapper))
-          ? concepts : new HashSet<>();
+      concepts.addAll(getSourceJdbcTemplate(source).query(psr.getSql(), psr.getSetter(), this.rowMapper));
+      return concepts;
     }
   }
 

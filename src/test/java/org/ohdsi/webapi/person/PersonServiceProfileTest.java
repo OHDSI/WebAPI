@@ -1,6 +1,7 @@
 package org.ohdsi.webapi.person;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -15,6 +16,8 @@ import org.ohdsi.webapi.source.Source;
 import org.ohdsi.webapi.source.SourceDaimon;
 import org.ohdsi.webapi.source.SourceRepository;
 import org.ohdsi.webapi.util.CancelableJdbcTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Builds patient profiles from a small CDM on the embedded Postgres instance.
@@ -128,5 +131,13 @@ public class PersonServiceProfileTest extends AbstractDatabaseTest {
     assertThat(profile.observationPeriods).hasSize(1);
     assertThat(profile.observationPeriods.get(0).x1).isEqualTo(-425);
     assertThat(profile.observationPeriods.get(0).x2).isEqualTo(305);
+  }
+
+  @Test
+  public void unknownPersonIsNotFound() {
+    assertThatThrownBy(() -> personService.getPersonProfile(SOURCE_KEY, "3", 0L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                    e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND))
+            .hasMessageContaining("Can't find person 3");
   }
 }

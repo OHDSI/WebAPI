@@ -20,9 +20,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -78,7 +80,7 @@ public class PersonService extends AbstractDaoService {
       }
     });
     if (profile.gender.equals("not found")) {
-        throw new RuntimeException("Can't find person " + personId);        
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Can't find person " + personId);
     }
 
     // get observation periods

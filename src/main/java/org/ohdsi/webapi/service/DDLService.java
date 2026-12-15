@@ -161,6 +161,7 @@ public class DDLService {
 	 * @param dialect SQL dialect
 	 * @param vocabSchema OMOP vocabulary schema
 	 * @param resultSchema results schema
+	 * @param tempSchema schema used to emulate temp tables (defaults to the results schema)
 	 * @return SQL
 	 */
 	@PreAuthorize("isPermitted('list')")
@@ -168,13 +169,16 @@ public class DDLService {
 	public String generateAchillesSQL(
 			@RequestParam(value = "dialect", required = false) String dialect,
 			@RequestParam(value = "vocabSchema", defaultValue = "vocab") String vocabSchema,
-			@RequestParam(value = "schema", defaultValue = "results") String resultSchema) {
+			@RequestParam(value = "schema", defaultValue = "results") String resultSchema,
+			@RequestParam(value = "tempSchema", required = false) String tempSchema) {
 
 		final Collection<String> achillesDDLFilePaths = new ArrayList<>(ACHILLES_DDL_FILE_PATHS);
 
+		String oracleTempSchema = ObjectUtils.firstNonNull(tempSchema, resultSchema);
 		Map<String, String> params = new HashMap<String, String>() {{
 			put(VOCAB_SCHEMA, vocabSchema);
 			put(RESULTS_SCHEMA, resultSchema);
+			put(TEMP_SCHEMA, oracleTempSchema);
 		}};
 
 		return generateSQL(dialect, params, achillesDDLFilePaths, Collections.emptyList(), Collections.emptyList());

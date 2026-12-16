@@ -5,15 +5,11 @@ import java.util.Comparator;
 
 import org.ohdsi.vocabulary.SearchProvider;
 import org.ohdsi.vocabulary.SearchProviderConfig;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class VocabularySearchServiceImpl implements VocabularySearchService {
-    protected final Logger log = LoggerFactory.getLogger(getClass());
-    
-    private static final String NO_PROVIDER_ERROR = "There is no vocabulary search provider which for sourceKey: %s";
+    private static final String NO_PROVIDER_ERROR = "No %s for source key %s";
 
     private final SearchProvider[] searchProviders;
 
@@ -23,10 +19,19 @@ public class VocabularySearchServiceImpl implements VocabularySearchService {
 
     @Override
     public SearchProvider getSearchProvider(SearchProviderConfig config) {
+        return getSearchProvider(config, SearchProvider.class);
+    }
+
+    @Override
+    public <T extends SearchProvider> T getSearchProvider(SearchProviderConfig config, Class<T> capability) {
         return Arrays.stream(searchProviders)
+                .filter(capability::isInstance)
+                .map(capability::cast)
+                .filter(p -> config.getVersionKey() != null || p instanceof DatabaseSearchProvider)
                 .sorted(Comparator.comparingInt(SearchProvider::getPriority))
                 .filter(p -> p.supports(config.getVersionKey()))
                 .findFirst()
-                .orElseThrow(() -> new RuntimeException(String.format(NO_PROVIDER_ERROR, config.getSourceKey())));
+                .orElseThrow(() -> new IllegalStateException(String.format(
+                        NO_PROVIDER_ERROR, capability.getSimpleName(), config.getSourceKey())));
     }
 }

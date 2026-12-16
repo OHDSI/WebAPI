@@ -1,5 +1,11 @@
 package org.ohdsi.webapi.test;
 
+import static org.junit.Assert.assertEquals;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.ohdsi.webapi.common.DBMSType;
 import org.junit.Before;
 import org.junit.Test;
@@ -25,6 +31,9 @@ public class VocabularyServiceIT extends WebApiIT {
 
     @Value("${vocabularyservice.endpoint.search}")
     private String endpointSearch;
+
+    @Value("${vocabularyservice.endpoint}/{sourceKey}/lookup/recommended")
+    private String endpointRecommended;
 
     @Autowired
     private SourceRepository sourceRepository;
@@ -90,5 +99,42 @@ public class VocabularyServiceIT extends WebApiIT {
 
         //Assertion
         assertOK(entity);
+    }
+
+    @Test
+    public void filteredSearchAppliesDomainFilter() {
+        String url = withSourceKey(endpointSearch);
+        var match = getRestTemplate().postForEntity(url,
+                Map.of("QUERY", "Sample", "DOMAIN_ID", List.of("Metadata")), JsonNode.class);
+        assertOK(match);
+        assertEquals(1, match.getBody().at("/0/CONCEPT_ID").asInt());
+
+        var excluded = getRestTemplate().postForEntity(url,
+                Map.of("QUERY", "Sample", "DOMAIN_ID", List.of("Drug")), JsonNode.class);
+        assertOK(excluded);
+        assertEquals(0, excluded.getBody().size());
+    }
+
+    @Test
+    public void recommendedConceptsGroupRelationships() {
+        jdbcTemplate.execute("CREATE TABLE cdm.concept_recommended "
+                + "(concept_id_1 INT, concept_id_2 INT, relationship_id VARCHAR(30))");
+        jdbcTemplate.execute("INSERT INTO cdm.concept_recommended VALUES "
+                + "(2, 1, 'Maps to'), (3, 1, 'Is a'), (4, 1, 'Excluded')");
+        var response = getRestTemplate().postForEntity(withSourceKey(endpointRecommended),
+                new long[]{2, 3}, JsonNode.class);
+        assertOK(response);
+        assertEquals(1, response.getBody().size());
+        assertEquals(1, response.getBody().at("/0/CONCEPT_ID").asInt());
+        JsonNode relationships = response.getBody().at("/0/RELATIONSHIPS");
+        assertEquals(2, relationships.size());
+        assertEquals(Set.of("Maps to", "Is a"), Set.of(relationships.get(0).asText(), relationships.get(1).asText()));
+    }
+
+    @Test
+    public void missingRecommendationTableReturnsNotImplemented() {
+        var response = getRestTemplate().postForEntity(withSourceKey(endpointRecommended),
+                new long[]{1}, String.class);
+        assertEquals(501, response.getStatusCode().value());
     }
 }

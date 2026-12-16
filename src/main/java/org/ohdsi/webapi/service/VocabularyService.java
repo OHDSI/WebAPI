@@ -20,7 +20,6 @@ import javax.cache.configuration.MutableConfiguration;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
-import org.ohdsi.analysis.Utils;
 import org.ohdsi.circe.cohortdefinition.ConceptSet;
 import org.ohdsi.circe.helper.ResourceHelper;
 import org.ohdsi.circe.vocabulary.ConceptSetExpression;
@@ -28,6 +27,10 @@ import org.ohdsi.circe.vocabulary.ConceptSetExpressionQueryBuilder;
 import org.ohdsi.sql.SqlRender;
 import org.ohdsi.sql.SqlTranslate;
 import org.ohdsi.vocabulary.Concept;
+import org.ohdsi.vocabulary.ConceptSearch;
+import org.ohdsi.vocabulary.FilteredSearchProvider;
+import org.ohdsi.vocabulary.RecommendedConcept;
+import org.ohdsi.vocabulary.RecommendedConceptProvider;
 import org.ohdsi.vocabulary.SearchProviderConfig;
 import org.ohdsi.webapi.common.DBMSType;
 import org.ohdsi.webapi.conceptset.ConceptSetComparison;
@@ -44,14 +47,11 @@ import org.ohdsi.webapi.source.SourceInfo;
 import org.ohdsi.webapi.util.CacheHelper;
 import org.ohdsi.webapi.util.PreparedSqlRender;
 import org.ohdsi.webapi.util.PreparedStatementRenderer;
-import org.ohdsi.webapi.vocabulary.ConceptRecommendedNotInstalledException;
 import org.ohdsi.webapi.vocabulary.ConceptRelationship;
-import org.ohdsi.webapi.vocabulary.ConceptSearch;
 import org.ohdsi.webapi.vocabulary.ConceptSetCondenser;
 import org.ohdsi.webapi.vocabulary.ConceptSetOptimizer;
 import org.ohdsi.webapi.vocabulary.DescendentOfAncestorSearch;
 import org.ohdsi.webapi.vocabulary.Domain;
-import org.ohdsi.webapi.vocabulary.RecommendedConcept;
 import org.ohdsi.webapi.vocabulary.RelatedConcept;
 import org.ohdsi.webapi.vocabulary.RelatedConceptSearch;
 import org.ohdsi.webapi.vocabulary.Vocabulary;
@@ -65,6 +65,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.core.convert.support.GenericConversionService;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -145,6 +146,13 @@ public class VocabularyService extends AbstractDaoService {
 
   private final RowMapper<Concept> rowMapper = (resultSet, arg1) -> {
     final Concept concept = new Concept();
+    mapConceptFields(resultSet, concept);
+    concept.validStartDate = resultSet.getDate("VALID_START_DATE");
+    concept.validEndDate = resultSet.getDate("VALID_END_DATE");
+    return concept;
+  };
+
+  public static void mapConceptFields(ResultSet resultSet, org.ohdsi.circe.vocabulary.Concept concept) throws SQLException {
     concept.conceptId = resultSet.getLong("CONCEPT_ID");
     concept.conceptCode = resultSet.getString("CONCEPT_CODE");
     concept.conceptName = resultSet.getString("CONCEPT_NAME");
@@ -153,10 +161,7 @@ public class VocabularyService extends AbstractDaoService {
     concept.conceptClassId = resultSet.getString("CONCEPT_CLASS_ID");
     concept.vocabularyId = resultSet.getString("VOCABULARY_ID");
     concept.domainId = resultSet.getString("DOMAIN_ID");
-    concept.validStartDate = resultSet.getDate("VALID_START_DATE");
-    concept.validEndDate = resultSet.getDate("VALID_END_DATE");
-    return concept;
-  };
+  }
 
   public RowMapper<Concept> getRowMapper() {
     return this.rowMapper;
@@ -445,14 +450,31 @@ public class VocabularyService extends AbstractDaoService {
                consumes = MediaType.APPLICATION_JSON_VALUE)
   public Collection<Concept> executeSearch(
           @PathVariable("sourceKey") String sourceKey,
-          @RequestBody ConceptSearch search) {
-    Source source = getSourceRepository().findBySourceKey(sourceKey);
-
-    PreparedStatementRenderer psr = prepareExecuteSearch(search, source);
-    return getSourceJdbcTemplate(source).query(psr.getSql(), psr.getSetter(), rowMapper);
+          @RequestBody ConceptSearch search) throws Exception {
+    SearchProviderConfig config = getSearchProviderConfigOrDatabase(sourceKey);
+    return vocabSearchService.getSearchProvider(config, FilteredSearchProvider.class)
+        .executeFilteredSearch(config, search);
   }
 
-  protected PreparedStatementRenderer prepareExecuteSearch(ConceptSearch search, Source source) {
+  private SearchProviderConfig getSearchProviderConfig(String sourceKey, VocabularyInfo info) {
+    Source source = getSourceRepository().findBySourceKey(sourceKey);
+    return new SearchProviderConfig(source.getSourceKey(), info.version.replace(' ', '_'));
+  }
+
+  private SearchProviderConfig getSearchProviderConfigOrDatabase(String sourceKey) {
+    // The POST endpoints historically work even when the vocabulary version is unavailable.
+    try {
+      VocabularyInfo info = getInfo(sourceKey);
+      if (info != null && StringUtils.isNotBlank(info.version)) {
+        return getSearchProviderConfig(sourceKey, info);
+      }
+    } catch (DataAccessException ex) {
+      log.warn("Cannot determine vocabulary version for source {}, using database search", sourceKey, ex);
+    }
+    return new SearchProviderConfig(sourceKey, null);
+  }
+
+  public PreparedStatementRenderer prepareExecuteSearch(ConceptSearch search, Source source) {
     // escape for bracket: in a SQL Server LIKE pattern [ starts a character class, while the
     // other dialects match it as a literal character
     if (Arrays.asList(DBMSType.MS_SQL_SERVER.getOhdsiDB(), DBMSType.PDW.getOhdsiDB(), DBMSType.SYNAPSE.getOhdsiDB())
@@ -656,10 +678,7 @@ public class VocabularyService extends AbstractDaoService {
     
     Collection<Concept> concepts = new ArrayList<>();
     try {
-        Source source = getSourceRepository().findBySourceKey(sourceKey);
-        VocabularyInfo vocabularyInfo = getInfo(sourceKey);
-        String versionKey = vocabularyInfo.version.replace(' ', '_');
-        SearchProviderConfig searchConfig = new SearchProviderConfig(source.getSourceKey(), versionKey);
+        SearchProviderConfig searchConfig = getSearchProviderConfig(sourceKey, getInfo(sourceKey));
         concepts = vocabSearchService.getSearchProvider(searchConfig).executeSearch(searchConfig, query, rows);
     } catch (Exception ex) {
         log.error("An error occurred during the vocabulary search", ex);
@@ -1250,50 +1269,13 @@ public class VocabularyService extends AbstractDaoService {
                consumes = MediaType.APPLICATION_JSON_VALUE)
   public Collection<RecommendedConcept> getRecommendedConceptsByList(
           @PathVariable("sourceKey") String sourceKey,
-          @RequestBody long[] conceptList) {
+          @RequestBody long[] conceptList) throws Exception {
     if (conceptList.length == 0) {
-      return new ArrayList<RecommendedConcept>(); // empty list of recommendations
+      return Collections.emptyList();
     }
-    try {
-      final Map<Long, RecommendedConcept> concepts = new HashMap<>();
-      Source source = getSourceRepository().findBySourceKey(sourceKey);
-      PreparedStatementRenderer psr = prepareGetRecommendedConceptsByList(conceptList, source);
-      getSourceJdbcTemplate(source).query(psr.getSql(), psr.getSetter(), new RowMapper<Void>() {
-        @Override
-        public Void mapRow(ResultSet resultSet, int i) throws SQLException {
-          addRecommended(concepts, resultSet);
-          return null;
-        }
-      });
-
-      return concepts.values();
-
-    } catch (Exception e) {
-      if (e.getCause().getMessage().contains("concept_recommended")) {
-        throw new ConceptRecommendedNotInstalledException();
-      }
-      throw e;
-    }
-  }
-
-  protected PreparedStatementRenderer prepareGetRecommendedConceptsByList(long[] conceptList, Source source) {
-    String sqlPath = "/resources/vocabulary/sql/getRecommendConcepts.sql";
-    String tqName = "CDM_schema";
-    String tqValue = source.getTableQualifier(SourceDaimon.DaimonType.Vocabulary);
-    return new PreparedStatementRenderer( source, sqlPath, tqName, tqValue, "conceptList", conceptList);
-  }
-
-  private void addRecommended(Map<Long, RecommendedConcept> concepts, ResultSet resultSet) throws SQLException {
-    final Long concept_id = resultSet.getLong("CONCEPT_ID");
-
-    if (!concepts.containsKey(concept_id)) {
-      // use rowmaper to read the standard conncept columns and re-serialize into RecommendedConcept
-      final RecommendedConcept concept = Utils.deserialize(Utils.serialize(this.rowMapper.mapRow(resultSet, 0), Boolean.TRUE),RecommendedConcept.class) ;
-      concept.relationships = new ArrayList<>();
-      concepts.put(concept_id, concept);
-    }
-    RecommendedConcept concept = concepts.get(concept_id);
-    concept.relationships.add(resultSet.getString("RELATIONSHIP_ID"));
+    SearchProviderConfig config = getSearchProviderConfigOrDatabase(sourceKey);
+    return vocabSearchService.getSearchProvider(config, RecommendedConceptProvider.class)
+        .getRecommendedConcepts(config, conceptList);
   }
 
   /**

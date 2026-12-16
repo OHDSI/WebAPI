@@ -1,0 +1,3 @@
+The vocabulary search models are adapted from OHDSI/WebAPI under Apache License 2.0.
+RecommendedConcept.java (original WebAPI implementation) — Copyright 2022 cknoll1.
+ConceptSearch.java (original WebAPI implementation) — fdefalco.

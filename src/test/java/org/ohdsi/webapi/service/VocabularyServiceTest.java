@@ -10,7 +10,7 @@ import org.junit.Test;
 import org.ohdsi.webapi.source.Source;
 import org.ohdsi.webapi.source.SourceDaimon;
 import org.ohdsi.webapi.util.PreparedStatementRenderer;
-import org.ohdsi.webapi.vocabulary.ConceptSearch;
+import org.ohdsi.vocabulary.ConceptSearch;
 import org.ohdsi.webapi.vocabulary.DescendentOfAncestorSearch;
 import org.ohdsi.webapi.vocabulary.RelatedConceptSearch;
 import org.springframework.beans.factory.annotation.Autowired;

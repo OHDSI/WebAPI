@@ -647,9 +647,15 @@
       <version>4.0.2</version>
     </dependency>
     <dependency>
+      <groupId>com.google.guava</groupId>
+      <artifactId>guava</artifactId>
+      <version>33.5.0-jre</version>
+    </dependency>
+    <dependency>
       <groupId>org.ohdsi</groupId>
       <artifactId>standardized-analysis-specs</artifactId>
-      <version>1.5.0</version>
+      <!-- Remove the four temporary org.ohdsi.vocabulary sources when OHDSI/StandardizedAnalysisAPI#64 is released. -->
+      <version>1.6.0</version>
       <exclusions>
         <exclusion>
           <groupId>com.fasterxml.jackson.core</groupId>

@@ -12,7 +12,7 @@ import org.ohdsi.webapi.AbstractDatabaseTest;
 import org.ohdsi.webapi.source.Source;
 import org.ohdsi.webapi.source.SourceDaimon;
 import org.ohdsi.webapi.util.PreparedStatementRenderer;
-import org.ohdsi.webapi.vocabulary.ConceptSearch;
+import org.ohdsi.vocabulary.ConceptSearch;
 
 /**
  * Runs the vocabulary search query against the embedded Postgres instance with a search term that

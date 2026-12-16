@@ -32,16 +32,19 @@ use it when no external provider matches or vocabulary version metadata is
 unavailable. An empty result is final. An exception from a selected provider
 propagates for POST requests without retrying against the database.
 
-## Building with the local shared library
+## Building before the shared release
 
-Until the shared contracts are released, check out the matching
-`feature/vocabulary-search-providers` branch of OHDSI/StandardizedAnalysisAPI
-beside WebAPI. From the WebAPI directory, use JDK 21 and run
+WebAPI uses the published `standardized-analysis-specs` 1.6.0 and temporarily
+includes the four new Java sources from [StandardizedAnalysisAPI #64](https://github.com/OHDSI/StandardizedAnalysisAPI/pull/64)
+in `src/main/java/org/ohdsi/vocabulary`. This lets a clean checkout build
+without installing a local snapshot.
+
+When a release includes those contracts, update the dependency and remove
+the four temporary sources and their corresponding notice together.
+Providers should compile against the shared library containing these contracts.
+
+Run the vocabulary tests with JDK 21 from the WebAPI directory.
 
 ```sh
-./mvnw -f ../StandardizedAnalysisAPI/pom.xml install
 ./mvnw test failsafe:verify -Dtest='Vocabulary*Test' -Dit.test=VocabularyServiceIT
 ```
-
-The first command installs `org.ohdsi:standardized-analysis-specs:1.7.0-SNAPSHOT`
-in the local Maven repository. No database migration or client change is needed.

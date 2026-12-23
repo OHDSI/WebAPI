@@ -2,11 +2,14 @@ package org.ohdsi.webapi.security.authc;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.Customizer;
@@ -58,9 +61,8 @@ public class LdapAuthConfig {
   @Value("${security.auth.ldap.group-role-attr}")
   private String groupRoleAttr;
 
-  @Bean
-  @Order(1)
-  SecurityFilterChain ldapSecurityFilterChain(HttpSecurity http) throws Exception {
+  @Bean(name = "ldapAuthenticationManager")
+  public AuthenticationManager ldapAuthenticationManager() {
 
     // --- Context ---
     DefaultSpringSecurityContextSource contextSource = new DefaultSpringSecurityContextSource(ldapUrl + "/" + baseDn);
@@ -113,13 +115,21 @@ public class LdapAuthConfig {
 
     ProviderManager authManager = new ProviderManager(provider);
     authManager.setAuthenticationEventPublisher(new DefaultAuthenticationEventPublisher());
+    return authManager;
+  }
+
+  @Bean
+  @Order(1)
+  SecurityFilterChain ldapSecurityFilterChain(HttpSecurity http,
+      @Qualifier("ldapAuthenticationManager") AuthenticationManager authManager) throws Exception {
     httpSecurityShared.configureDefaults(http);
     http
       .securityMatcher("/user/login/ldap")
-      // Let Spring handle Basic auth
+      // Let Spring handle Basic auth for GET requests
       .httpBasic(Customizer.withDefaults())
-      // Attach the AuthenticationManager
+      // POST is handled by the controller (form params), GET requires Basic auth
       .authorizeHttpRequests(auth -> auth
+        .requestMatchers(HttpMethod.POST, "/user/login/ldap").permitAll()
         .anyRequest().authenticated())
       .authenticationManager(authManager);
 

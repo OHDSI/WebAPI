@@ -222,17 +222,48 @@ public class LoginController {
   public static class Ldap {
 
     private final LoginService loginSvc;
+    private final AuthenticationManager ldapAuthenticationManager;
     private final org.ohdsi.webapi.security.authz.mapping.LdapGroupToRoleMapper ldapGroupToRoleMapper;
     private static final Logger log = LoggerFactory.getLogger(Ldap.class);
     
     public Ldap(LoginService loginSvc,
+               @Qualifier("ldapAuthenticationManager") AuthenticationManager ldapAuthenticationManager,
                org.ohdsi.webapi.security.authz.mapping.ExternalRoleMapService externalRoleMapService) {
       this.loginSvc = loginSvc;
+      this.ldapAuthenticationManager = ldapAuthenticationManager;
       this.ldapGroupToRoleMapper = new org.ohdsi.webapi.security.authz.mapping.LdapGroupToRoleMapper(externalRoleMapService);
     }
 
     @GetMapping("/user/login/ldap")
     public LoginService.Result login(Authentication authentication) {
+      return onLdapSuccess(authentication);
+    }
+
+    /**
+     * Form login used by Atlas, which posts login/password because the LDAP
+     * provider is advertised with useCredentialsForm. Failures return 401 JSON
+     * without a WWW-Authenticate header so the browser shows no Basic prompt.
+     */
+    @PostMapping(value = "/user/login/ldap", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    public ResponseEntity<LoginService.Result> loginPost(
+        @RequestParam(required = false) String login,
+        @RequestParam(required = false) String password) {
+      if (login == null || login.isBlank() || password == null || password.isEmpty()) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(new LoginService.Result(null, null, null, "Missing credentials"));
+      }
+      try {
+        Authentication auth = ldapAuthenticationManager.authenticate(
+            new UsernamePasswordAuthenticationToken(login, password));
+        return ResponseEntity.ok(onLdapSuccess(auth));
+      } catch (AuthenticationException e) {
+        log.debug("LDAP form login failed for user {}: {}", login, e.getMessage());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+            .body(new LoginService.Result(null, null, null, "Invalid credentials"));
+      }
+    }
+
+    private LoginService.Result onLdapSuccess(Authentication authentication) {
 
       List<String> groupNames = authentication.getAuthorities().stream()
           .map(org.springframework.security.core.GrantedAuthority::getAuthority)

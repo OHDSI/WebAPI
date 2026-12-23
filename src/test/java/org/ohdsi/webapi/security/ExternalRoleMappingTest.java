@@ -94,7 +94,7 @@ public class ExternalRoleMappingTest extends AbstractDatabaseTest {
       
       // Action: Call LoginController.Ldap.login()
       // This invokes the real login flow: mapper resolves group → role → syncRoles updates DB
-      LoginController.Ldap ldapController = new LoginController.Ldap(loginService, externalRoleMapService);
+      LoginController.Ldap ldapController = new LoginController.Ldap(loginService, null, externalRoleMapService);
       loginResult = ldapController.login(mockAuth);
       
       assertNotNull("Login should succeed", loginResult);

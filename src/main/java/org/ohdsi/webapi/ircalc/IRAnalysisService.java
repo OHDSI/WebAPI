@@ -394,6 +394,9 @@ public class IRAnalysisService extends AbstractDaoService implements
     @PreAuthorize("isPermitted('create:incidence')")
     @Override
     public IRAnalysisDTO doImport(final IRAnalysisDTO dto) {
+        if (dto.getName() == null && dto.getExpression() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The import does not contain an incidence rate design");
+        }
         dto.setTags(null);
         if (dto.getExpression() != null) {
             try {

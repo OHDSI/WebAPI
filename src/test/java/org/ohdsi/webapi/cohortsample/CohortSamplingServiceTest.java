@@ -3,6 +3,7 @@ package org.ohdsi.webapi.cohortsample;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -11,8 +12,11 @@ import org.junit.Before;
 import org.junit.Test;
 import org.ohdsi.webapi.AbstractDatabaseTest;
 import org.ohdsi.webapi.cohortsample.dto.SampleParametersDTO;
+import org.ohdsi.webapi.security.authz.UserRepository;
+import org.ohdsi.webapi.arachne.datasource.dto.KerberosAuthMechanism;
 import org.ohdsi.webapi.source.Source;
 import org.ohdsi.webapi.source.SourceDaimon;
+import org.ohdsi.webapi.source.SourceRepository;
 import org.ohdsi.webapi.util.PreparedStatementRenderer;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -24,6 +28,12 @@ public class CohortSamplingServiceTest extends AbstractDatabaseTest {
 
   @Autowired
   private CohortSamplingService cohortSamplingService;
+  @Autowired
+  private CohortSampleRepository sampleRepository;
+  @Autowired
+  private SourceRepository sourceRepository;
+  @Autowired
+  private UserRepository userRepository;
 
   @Before
   public void createCdmAndResults() {
@@ -56,9 +66,11 @@ public class CohortSamplingServiceTest extends AbstractDatabaseTest {
     SourceDaimon cdm = new SourceDaimon(source);
     cdm.setDaimonType(SourceDaimon.DaimonType.CDM);
     cdm.setTableQualifier(SCHEMA);
+    cdm.setPriority(0);
     SourceDaimon results = new SourceDaimon(source);
     results.setDaimonType(SourceDaimon.DaimonType.Results);
     results.setTableQualifier(SCHEMA);
+    results.setPriority(0);
     source.setDaimons(Arrays.asList(cdm, results));
     return source;
   }
@@ -97,5 +109,37 @@ public class CohortSamplingServiceTest extends AbstractDatabaseTest {
     List<Long> people = sampledPeople(parameters, notBetween(20, 60));
 
     assertThat(people).containsExactly(3L);
+  }
+
+  @Test
+  public void refreshReplacesTheElementsOfASampleWithACreator() {
+    jdbcTemplate.execute("CREATE TABLE " + SCHEMA + ".cohort_sample_element (cohort_sample_id INT, rank_value INT, "
+            + "person_id BIGINT, age INT, gender_concept_id INT)");
+    Source source = source();
+    source.setSourceName("Sample refresh test");
+    source.setSourceKey("SAMPLE_REFRESH_TEST");
+    source.setKrbAuthMethod(KerberosAuthMechanism.DEFAULT);
+    source.setSourceConnection(String.format("jdbc:postgresql://localhost:%d/postgres?user=postgres",
+            pg.getEmbeddedPostgres().getPort()));
+    source = sourceRepository.save(source);
+    jdbcTemplate.update("INSERT INTO " + ohdsiSchema + ".cohort_definition (id, name, created_date) VALUES (?, ?, now())",
+            COHORT_ID, "Sample refresh test");
+    CohortSample sample = notBetween(20, 60);
+    sample.setName("refresh");
+    sample.setSourceId(source.getSourceId());
+    sample.setCreatedDate(new Date());
+    sample.setCreatedBy(userRepository.findById(-1L).orElseThrow());
+    sample = sampleRepository.save(sample);
+    jdbcTemplate.update("INSERT INTO " + SCHEMA + ".cohort_sample_element VALUES (?, 1, 99, 30, 8507)", sample.getId());
+    try {
+      cohortSamplingService.refreshSample(sample.getId());
+
+      assertThat(jdbcTemplate.queryForList("SELECT person_id FROM " + SCHEMA + ".cohort_sample_element ORDER BY person_id",
+              Long.class)).containsExactly(1L, 3L, 4L);
+    } finally {
+      sampleRepository.delete(sample);
+      sourceRepository.delete(source);
+      jdbcTemplate.update("DELETE FROM " + ohdsiSchema + ".cohort_definition WHERE id = ?", COHORT_ID);
+    }
   }
 }

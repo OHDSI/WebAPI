@@ -194,8 +194,8 @@ public class CohortSamplingService extends AbstractDaoService {
 	 * @param sampleId The sample to refresh
 	 */
 	public void refreshSample(Integer sampleId) {
-		
-				CohortSample sample = sampleRepository.findById(sampleId).orElse(null);
+				// the int overload also fetches createdBy, which is read outside of a session
+		CohortSample sample = sampleRepository.findById(sampleId.intValue());
 		if (sample == null) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cohort sample with ID " + sampleId + " not found");
 		}

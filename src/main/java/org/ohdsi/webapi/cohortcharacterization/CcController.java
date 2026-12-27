@@ -241,6 +241,9 @@ public class CcController {
     @CacheEvict(cacheNames = org.ohdsi.webapi.security.authz.AuthorizationCacheService.CachingSetup.AUTH_INFO_CACHE, key = "@authorizationService.getAuthenticatedPrincipal().getUserId()")
     @PreAuthorize("isPermitted('create:cohort-characterization')")
     public CohortCharacterizationDTO doImport(@RequestBody final CcExportDTO dto) {
+        if (dto.getName() == null && dto.getCohorts().isEmpty() && dto.getFeatureAnalyses().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The import does not contain a cohort characterization design");
+        }
         dto.setName(service.getNameWithSuffix(dto.getName()));
         dto.setTags(null);
         final CohortCharacterizationEntity entity = conversionService.convert(dto, CohortCharacterizationEntity.class);

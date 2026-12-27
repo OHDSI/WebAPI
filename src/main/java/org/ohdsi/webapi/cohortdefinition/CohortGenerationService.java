@@ -30,12 +30,14 @@ import org.springframework.batch.core.step.builder.StepBuilder;
 import org.springframework.batch.repeat.exception.ExceptionHandler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 
@@ -102,12 +104,18 @@ public class CohortGenerationService extends AbstractDaoService implements Gener
           
           CohortDefinitionEntity cd = cohortDefinitionRepository.findOneWithDetail(cohortDefId);
           if (cd == null) {
-              throw new RuntimeException("CohortDefinition not found: " + cohortDefId);
+              throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                      String.format("Cohort definition with id = %d not found", cohortDefId));
+          }
+          if (cd.getDetails() == null || cd.getDetails().getExpressionObject() == null) {
+              throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                      String.format("Cohort definition with id = %d has no expression to generate", cohortDefId));
           }
           
           Source source = getSourceRepository().findBySourceKey(sourceKey);
           if (source == null) {
-              throw new RuntimeException("Source not found: " + sourceKey);
+              throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                      String.format("Source with key '%s' not found", sourceKey));
           }
           
           Integer sourceId = source.getSourceId();

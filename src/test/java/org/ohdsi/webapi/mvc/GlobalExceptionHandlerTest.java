@@ -1,10 +1,14 @@
 package org.ohdsi.webapi.mvc;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.DataException;
 import org.junit.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.UndeclaredThrowableException;
+import java.sql.SQLException;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -76,6 +80,33 @@ public class GlobalExceptionHandlerTest {
 
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertNotNull(response.getBody().message());
+    }
+
+    @Test
+    public void returnsConflictForAHibernateViolationRaisedByAFlush() {
+        SQLException driver = new SQLException("ERROR: duplicate key value violates unique constraint "
+                + "\"cohort_definition_name_uq\"\n  Detail: Key (name)=(my cohort) already exists.");
+        SQLException batch = new SQLException("Batch entry 0 insert into cohort_definition was aborted: "
+                + driver.getMessage() + "  Call getNextException to see other errors in the batch.", driver);
+
+        ResponseEntity<GlobalExceptionHandler.ErrorMessage> response = handler.handleDataIntegrityViolation(
+                new ConstraintViolationException("could not execute batch", batch, "cohort_definition_name_uq"));
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertEquals("Key (name)=(my cohort) already exists.", response.getBody().message());
+    }
+
+    @Test
+    public void returnsBadRequestWhenAValueDoesNotFitItsColumn() {
+        DataException tooLong = new DataException("could not execute statement",
+                new SQLException("ERROR: value too long for type character varying(255)"));
+
+        for (RuntimeException ex : List.of(tooLong, new DataIntegrityViolationException("could not execute statement", tooLong))) {
+            ResponseEntity<GlobalExceptionHandler.ErrorMessage> response = handler.handleDataIntegrityViolation(ex);
+
+            assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+            assertEquals("ERROR: value too long for type character varying(255)", response.getBody().message());
+        }
     }
 
     /**

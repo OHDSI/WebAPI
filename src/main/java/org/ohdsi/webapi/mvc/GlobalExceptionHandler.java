@@ -1,5 +1,8 @@
 package org.ohdsi.webapi.mvc;
 
+import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.DataException;
 import org.ohdsi.webapi.arachne.logging.event.FailedDbConnectEvent;
 import org.ohdsi.webapi.exception.BadRequestAtlasException;
 import org.ohdsi.webapi.exception.ConceptNotExistException;
@@ -10,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -57,17 +61,24 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handle data integrity violations (e.g., unique constraint violations)
+     * Handle rejected data: constraint violations are a conflict, values the column
+     * cannot hold (e.g. a name that is too long) are a bad request.
+     *
+     * <p>Hibernate's own exceptions are handled as well, because Spring only translates
+     * them when they are raised inside a repository call, not by a later flush.
      */
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<ErrorMessage> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+    @ExceptionHandler({DataIntegrityViolationException.class, ConstraintViolationException.class, DataException.class})
+    public ResponseEntity<ErrorMessage> handleDataIntegrityViolation(RuntimeException ex) {
         logException(ex);
 
         RuntimeException sanitizedException = new RuntimeException(describeConstraintViolation(ex));
         sanitizedException.setStackTrace(new StackTraceElement[0]);
 
         ErrorMessage errorMessage = new ErrorMessage(sanitizedException);
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorMessage);
+        HttpStatus status = ExceptionUtils.indexOfThrowable(ex, DataException.class) >= 0
+                ? HttpStatus.BAD_REQUEST
+                : HttpStatus.CONFLICT;
+        return ResponseEntity.status(status).body(errorMessage);
     }
 
     /**
@@ -79,7 +90,9 @@ public class GlobalExceptionHandler {
      * seven characters when {@code indexOf} returned -1) from inside the handler,
      * which Spring then reported as a 500 instead of the intended 409.
      */
-    private static String describeConstraintViolation(DataIntegrityViolationException ex) {
+    private static String describeConstraintViolation(RuntimeException ex) {
+        // the innermost message is the driver's own, without the statement the outer ones append
+        String detail = null;
         for (Throwable t = ex; t != null; t = t.getCause()) {
             String message = t.getMessage();
             if (message == null) {
@@ -87,10 +100,13 @@ public class GlobalExceptionHandler {
             }
             int detailIndex = message.indexOf(DETAIL);
             if (detailIndex >= 0) {
-                return message.substring(detailIndex + DETAIL.length());
+                detail = message.substring(detailIndex + DETAIL.length());
             }
         }
-        String message = ex.getMostSpecificCause().getMessage();
+        if (detail != null) {
+            return detail;
+        }
+        String message = NestedExceptionUtils.getMostSpecificCause(ex).getMessage();
         return message != null ? message : "The request conflicts with existing data.";
     }
 

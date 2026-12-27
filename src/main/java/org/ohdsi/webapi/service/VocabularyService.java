@@ -455,7 +455,9 @@ public class VocabularyService extends AbstractDaoService {
   protected PreparedStatementRenderer prepareExecuteSearch(ConceptSearch search, Source source) {
     // escape for bracket: in a SQL Server LIKE pattern [ starts a character class, while the
     // other dialects match it as a literal character
-    if (Arrays.asList(DBMSType.MS_SQL_SERVER.getOhdsiDB(), DBMSType.PDW.getOhdsiDB(), DBMSType.SYNAPSE.getOhdsiDB())
+    // % and _ are wildcards in LIKE, and dialects disagree on how to escape them
+    boolean literalMatch = StringUtils.containsAny(search.query, '%', '_');
+    if (!literalMatch && Arrays.asList(DBMSType.MS_SQL_SERVER.getOhdsiDB(), DBMSType.PDW.getOhdsiDB(), DBMSType.SYNAPSE.getOhdsiDB())
         .contains(source.getSourceDialect())) {
       search.query = search.query.replace("[", "[[]");
     }
@@ -555,7 +557,7 @@ public class VocabularyService extends AbstractDaoService {
       // 3. Create the set of 'like' expressions for concept name from the terms that are < 8 chars
       List<String> nameFilterList = termMap.keySet().stream()
           .filter(k -> termMap.get(k).length() < 8)
-          .map(k -> String.format("lower(concept_name) like '%%@%s%%'",k))
+          .map(k -> containsExpression("lower(concept_name)", k, literalMatch))
           .collect(Collectors.toList());
       searchNamesList.add("name_filters");
       replacementNamesList.add(StringUtils.join(nameFilterList, " AND "));
@@ -563,7 +565,7 @@ public class VocabularyService extends AbstractDaoService {
       // 4. Create the set of 'like' expressions for concept synonyms
       List<String> synonymFilterList = termMap.keySet().stream()
           .filter(k -> termMap.get(k).length() < 8)
-          .map(k -> String.format("lower(concept_synonym_name) like '%%@%s%%'",k))
+          .map(k -> containsExpression("lower(concept_synonym_name)", k, literalMatch))
           .collect(Collectors.toList());
       searchNamesList.add("synonym_filters");
       replacementNamesList.add(StringUtils.join(synonymFilterList, " AND "));
@@ -575,7 +577,8 @@ public class VocabularyService extends AbstractDaoService {
      }
     } else {
       if (!search.query.isEmpty()) {
-        String queryFilter = "LOWER(CONCEPT_NAME) LIKE '%@query%' or LOWER(CONCEPT_CODE) LIKE '%@query%'";
+        String queryFilter = containsExpression("LOWER(CONCEPT_NAME)", "query", literalMatch)
+            + " or " + containsExpression("LOWER(CONCEPT_CODE)", "query", literalMatch);
         // concept_id is an INT, so only a query that fits in one can match it; casting a longer
         // number (an 11-digit NDC code, for example) fails the whole search
         if (StringUtils.isNumeric(search.query) && fitsInInt(search.query)) {
@@ -598,6 +601,12 @@ public class VocabularyService extends AbstractDaoService {
     String debugSql = renderer.generateDebugSql(searchSql, searchNames, replacementNames, variableNames, variableValues);
     return renderer;
 
+  }
+
+  private static String containsExpression(String column, String variable, boolean literalMatch) {
+    return literalMatch
+        ? String.format("CHARINDEX(@%s, %s) > 0", variable, column)
+        : String.format("%s LIKE '%%@%s%%'", column, variable);
   }
 
   private static boolean fitsInInt(String number) {

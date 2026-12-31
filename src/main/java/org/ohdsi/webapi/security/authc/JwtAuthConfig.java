@@ -33,6 +33,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.convert.converter.Converter;
+import org.springframework.http.HttpMethod;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -273,6 +274,8 @@ public class JwtAuthConfig {
     http
         .httpBasic(AbstractHttpConfigurer::disable)
         .authorizeHttpRequests(auth -> {
+            // OTC redemption completes login before the client has a JWT.
+            auth.requestMatchers(HttpMethod.GET, "/user/login/otc").permitAll();
             // Bootstrap endpoints the login page needs before authentication.
             auth.requestMatchers("/info", "/auth/providers", "/i18n/**").permitAll();
             if (allowAnonymousAccess) {

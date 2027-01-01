@@ -27,14 +27,20 @@ public class PreparedSqlRender {
         String replacement = replacementResolver.apply(value);
         sql = sql.replace("'%@" + entry.getKey() + "%'", replacement);
         sql = sql.replace("'@" + entry.getKey() + "'", replacement);
-        sql = sql.replace("@" + entry.getKey(), replacement);
+        sql = replaceParameter(sql, entry.getKey(), replacement);
 
       } else if (entry.getValue() instanceof Object[]) {
         int length = ((Object[]) entry.getValue()).length;
-        sql = sql.replace("@" + entry.getKey(), StringUtils.repeat("?", ",", length));
+        sql = replaceParameter(sql, entry.getKey(), StringUtils.repeat("?", ",", length));
       }
     }
     return sql;
+  }
+
+  private static String replaceParameter(String sql, String paramName, String replacement) {
+
+    Pattern pattern = Pattern.compile(Pattern.quote("@" + paramName) + "(?!\\w)", Pattern.UNICODE_CHARACTER_CLASS);
+    return pattern.matcher(sql).replaceAll(Matcher.quoteReplacement(replacement));
   }
 
   public static List<Object> getOrderedListOfParameterValues(Map<String, Object> paramValueMap, String sql) {

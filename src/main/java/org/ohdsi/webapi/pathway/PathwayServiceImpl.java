@@ -261,7 +261,7 @@ public class PathwayServiceImpl extends AbstractDaoService implements PathwaySer
 				dto.setModifiedDate(pa.getModifiedDate());				
 				List<TagDTO> tags = tagMap.getOrDefault(pa.getId(), Collections.emptyList());
 				if (!tags.isEmpty()) dto.setTags(new HashSet<>(tags));
-				EntityGrant grant = authz.cohortCharacterizationAccess.getOrDefault(pa.getId(), EntityGrant.NONE);
+				EntityGrant grant = authz.pathwayAccess.getOrDefault(Long.valueOf(pa.getId()), EntityGrant.NONE);
 				dto.setReadAccess(globalRead || grant.hasAccess(AccessType.READ));
 				dto.setWriteAccess(globalWrite || grant.hasAccess(AccessType.WRITE));	
 				return dto;
